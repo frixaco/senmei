@@ -18,6 +18,11 @@ Build a browser-based anime player with real-time upscaling:
 - Anime4K parity in WebGPU/WGSL
 - Basic subtitles support
 
+## Player UI
+
+- Use the [Senmei Doop canvas](https://doop.design/c/daCeoJBgBY) as the sole design reference. Check the relevant component states and composed screen before changing the UI.
+- With authenticated Doop MCP, use `get_canvas` for tokens and frame IDs, then `get_frame` for the relevant HTML and CSS. Otherwise, open the public link in a browser.
+
 ## Repo Map (Quick)
 
 - `main.ts`: app entry and minimal UI wiring

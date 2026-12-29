@@ -4,6 +4,8 @@ Watch anime in real time, upscaled to 4K, in your browser.
 
 Senmei is an MKV player built from scratch: a hand-written Matroska parser, WebCodecs decoding, and Anime4K's CNN upscaling shaders ported to WGSL and run on WebGPU every frame.
 
+The [Senmei design system](https://doop.design/c/daCeoJBgBY) is the source of truth for the player UI. Open it without signing in and use the Pages list to browse Foundations, Components, Player controls, and Screens.
+
 ## Quality
 
 The same frame, as decoded (1080p) and after Senmei's Anime4K pipeline (4K). Open each image at full size to compare line work.

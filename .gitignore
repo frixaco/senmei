@@ -2,3 +2,5 @@ node_modules
 dist
 data
 .DS_Store
+demo
+figma-reference
