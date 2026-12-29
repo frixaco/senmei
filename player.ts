@@ -10,82 +10,21 @@ import { createBufferedReader } from "./buffered-reader";
 
 const UPSCALE_NUMBER = 2;
 
-const original = getElementById<HTMLImageElement>("original");
-const canvas = getElementById<HTMLCanvasElement>("canvas")!;
-const ctx = canvas.getContext("webgpu");
-const originalVideo = getElementById<HTMLCanvasElement>("originalVideo");
-const originalVideoContext = originalVideo.getContext("2d", { colorSpace: "srgb" });
-if (!originalVideoContext) throw new Error("No original video canvas context");
+export type VideoSize = { original: Size; output: Size };
 
-const status = getElementById<HTMLElement>("status");
-const benchmarkPopup = getElementById<HTMLElement>("benchmarkPopup");
-const benchmarkMeta = getElementById<HTMLElement>("benchmarkMeta");
-const benchmarkCloseBtn = getElementById<HTMLButtonElement>("benchmarkCloseBtn");
-const processBtn = getElementById<HTMLButtonElement>("processBtn");
-const benchmarkBtn = getElementById<HTMLButtonElement>("benchmarkBtn");
-const saveBtn = getElementById<HTMLButtonElement>("saveBtn");
-
-const comparison = getElementById<HTMLElement>("comparison");
-const divider = getElementById<HTMLButtonElement>("comparisonDivider");
-let split = 50;
-
-function setSplit(value: number) {
-  split = Math.max(0, Math.min(100, value));
-  comparison.style.setProperty("--split", `${split}%`);
-  divider.setAttribute("aria-valuenow", String(Math.round(split)));
-  divider.setAttribute(
-    "aria-valuetext",
-    `${Math.round(split)}% original, ${Math.round(100 - split)}% upscaled`,
-  );
-}
-
-divider.addEventListener("pointerdown", (event) => {
-  if (event.button !== 0) return;
-  divider.setPointerCapture(event.pointerId);
-});
-divider.addEventListener("pointermove", (event) => {
-  if (!divider.hasPointerCapture(event.pointerId)) return;
-  const bounds = comparison.getBoundingClientRect();
-  if (bounds.width > 0) setSplit(((event.clientX - bounds.left) / bounds.width) * 100);
-});
-divider.addEventListener("pointerup", (event) => {
-  if (divider.hasPointerCapture(event.pointerId)) divider.releasePointerCapture(event.pointerId);
-});
-divider.addEventListener("keydown", (event) => {
-  const step = event.shiftKey ? 10 : 1;
-  switch (event.key) {
-    case "ArrowLeft":
-      setSplit(split - step);
-      break;
-    case "ArrowRight":
-      setSplit(split + step);
-      break;
-    case "Home":
-      setSplit(0);
-      break;
-    case "End":
-      setSplit(100);
-      break;
-    default:
-      return;
-  }
-  event.preventDefault();
-});
+type PlayerView = {
+  canvas: HTMLCanvasElement;
+  originalVideo: HTMLCanvasElement;
+  subtitles: HTMLCanvasElement;
+  onPlaying(): void;
+  onResize(size: VideoSize): void;
+};
 
 const adapter = await navigator.gpu.requestAdapter();
 if (!adapter) throw new Error("no gpu adapter");
 const device = await adapter.requestDevice();
 
 const canvasFormat = navigator.gpu.getPreferredCanvasFormat();
-if (!ctx) throw new Error("No WebGPU canvas context");
-ctx.configure({
-  device,
-  format: canvasFormat,
-  colorSpace: "srgb",
-  alphaMode: "opaque",
-  usage:
-    GPUTextureUsage.COPY_DST | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT,
-});
 
 const sampler = device.createSampler({
   magFilter: "linear",
@@ -94,34 +33,16 @@ const sampler = device.createSampler({
   addressModeV: "clamp-to-edge",
 });
 
-let selectedFile: File | null = null;
-
-status.textContent = "Pick an image";
-setButtonsIdleState();
-
-let paused = true;
-let sincePause = 0;
-on("pause", "click", async () => {
-  paused = !paused;
-});
-
-on("playMkv", "click", async () => {
-  const url = getElementById<HTMLInputElement>("videoUrl").value;
-  canvas.classList.remove("hidden");
-  await play(url);
-});
-
-export async function play(source: string | Blob) {
+export async function play(source: string | Blob, view: PlayerView) {
   const backend = await createBackend(source);
   const reader = createBufferedReader(backend);
   const matroska = openMatroska(reader);
 
   const mkv = await matroska.init();
 
-  status.textContent = "Playing";
-
-  const subtitles = await playSubtitles(mkv);
-  playVideo(mkv, subtitles);
+  view.onPlaying();
+  const subtitles = await playSubtitles(mkv, view.subtitles);
+  playVideo(mkv, subtitles, view);
   await playAudio(mkv);
 }
 
@@ -131,8 +52,8 @@ type SubtitleRenderer = {
 
 async function playSubtitles(
   mkv: Awaited<ReturnType<ReturnType<typeof openMatroska>["init"]>>,
+  canvas: HTMLCanvasElement,
 ): Promise<SubtitleRenderer> {
-  const canvas = getElementById<HTMLCanvasElement>("subtitleCanvas");
   const context = canvas.getContext("2d");
   if (context === null) throw new Error("Subtitle context null. This should not happen");
 
@@ -340,7 +261,10 @@ async function playAudio(mkv: Awaited<ReturnType<ReturnType<typeof openMatroska>
 function playVideo(
   mkv: Awaited<ReturnType<ReturnType<typeof openMatroska>["init"]>>,
   subtitles: SubtitleRenderer,
+  { canvas, originalVideo, onResize }: PlayerView,
 ) {
+  const originalVideoContext = originalVideo.getContext("2d", { colorSpace: "srgb" });
+  if (!originalVideoContext) throw new Error("No original video canvas context");
   const frames: VideoFrame[] = [];
 
   const BUFFER_SIZE = 64;
@@ -394,12 +318,9 @@ function playVideo(
     }
   }
 
-  original.classList.add("hidden");
-  originalVideo.classList.remove("hidden");
-  canvas.classList.remove("hidden");
   decodeQueue();
 
-  const gpuStuff = doWebGPU();
+  const gpuStuff = doWebGPU(canvas);
   const drawFrame = (frame: VideoFrame) => {
     const targetWidth = frame.displayWidth * UPSCALE_NUMBER;
     const targetHeight = frame.displayHeight * UPSCALE_NUMBER;
@@ -408,13 +329,13 @@ function playVideo(
       canvas.height = targetHeight;
       originalVideo.width = frame.displayWidth;
       originalVideo.height = frame.displayHeight;
-      getElementById<HTMLElement>("originalLabel").textContent =
-        `Original · ${frame.displayWidth}×${frame.displayHeight} · no Anime4K`;
-      getElementById<HTMLElement>("upscaledLabel").textContent =
-        `Anime4K · ${canvas.width}×${canvas.height}`;
+      onResize({
+        original: { width: frame.displayWidth, height: frame.displayHeight },
+        output: { width: targetWidth, height: targetHeight },
+      });
     }
 
-    originalVideoContext!.drawImage(frame, 0, 0);
+    originalVideoContext.drawImage(frame, 0, 0);
     // Share the preview's sRGB conversion. Direct hardware VideoFrame uploads can
     // take a different color path and brighten the image before Anime4K runs.
     gpuStuff(originalVideo);
@@ -455,44 +376,19 @@ function playVideo(
   requestAnimationFrame(render);
 }
 
-on("inputMkv", "change", async (event) => {
-  const target = event.target;
-  if (!(target instanceof HTMLInputElement)) {
-    return;
-  }
-
-  const file = target.files?.[0] ?? null;
-  if (!file) {
-    return;
-  }
-
-  status.textContent = `Loading: ${file.name}`;
-  canvas.classList.remove("hidden");
-  await play(file);
-  status.textContent = `Playing: ${file.name}`;
-});
-
-// on("processBtn", "click", async () => {
-//   if (!selectedFile) {
-//     status.textContent = "Pick an image";
-//     return;
-//   }
-//
-//   status.textContent = "Processing...";
-//
-//   await original.decode();
-//   canvas.width = original.naturalWidth * UPSCALE_NUMBER;
-//   canvas.height = original.naturalHeight * UPSCALE_NUMBER;
-//
-//   doWebGPU();
-//
-//   canvas.classList.remove("hidden");
-//
-//   status.textContent = `Processed ${selectedFile.name}`;
-// });
-
-function doWebGPU() {
+function doWebGPU(canvas: HTMLCanvasElement) {
+  const ctx = canvas.getContext("webgpu");
   if (!ctx) throw new Error("No WebGPU canvas context");
+  ctx.configure({
+    device,
+    format: canvasFormat,
+    colorSpace: "srgb",
+    alphaMode: "opaque",
+    usage:
+      GPUTextureUsage.COPY_DST |
+      GPUTextureUsage.TEXTURE_BINDING |
+      GPUTextureUsage.RENDER_ATTACHMENT,
+  });
   const bindGroupLayoutMap = new Map<string, GPUBindGroupLayout>();
   const passPipelineMap = new Map<string, GPURenderPipeline>();
 
@@ -670,56 +566,6 @@ function doWebGPU() {
     device.queue.submit([encoder.finish()]);
   };
 }
-
-on("inputImg", "change", (event) => {
-  const target = event.target;
-  if (!(target instanceof HTMLInputElement)) {
-    return;
-  }
-
-  const file = target.files?.[0] ?? null;
-  selectedFile = file;
-  // TODO: clear
-  benchmarkPopup.classList.add("hidden");
-  setButtonsIdleState();
-
-  if (!file) {
-    original.removeAttribute("src");
-    status.textContent = "Pick an image";
-    return;
-  }
-
-  const reader = new FileReader();
-
-  reader.onload = (loadEvent) => {
-    const result = loadEvent.target?.result;
-    if (typeof result !== "string") {
-      return;
-    }
-
-    original.setAttribute("src", result);
-    status.textContent = `Loaded: ${file.name}`;
-  };
-
-  reader.onerror = () => {
-    original.removeAttribute("src");
-    status.textContent = `Failed: ${reader.error?.message ?? "unable to read file"}`;
-  };
-
-  reader.readAsDataURL(file);
-});
-
-on("benchmarkBtn", "click", () => {
-  if (!selectedFile) {
-    hideBenchmarkPopup();
-    status.textContent = "Pick an image";
-    return;
-  }
-
-  showBenchmarkPopup(`Benchmark\nFile: ${selectedFile.name}\nStatus: pipeline placeholder`);
-});
-
-benchmarkCloseBtn.addEventListener("click", hideBenchmarkPopup);
 
 const passes: Pass[] = [
   {
@@ -1303,34 +1149,6 @@ function addPass(
   renderPass.setBindGroup(0, bindGroup);
   renderPass.draw(3);
   renderPass.end();
-}
-
-function getElementById<T extends HTMLElement>(id: string): T {
-  const element = document.getElementById(id);
-  if (!element) {
-    throw new Error(`Missing required element: #${id}`);
-  }
-
-  return element as T;
-}
-
-function on(id: string, eventName: string, handler: (event: Event) => void): void {
-  getElementById<HTMLElement>(id).addEventListener(eventName, handler);
-}
-
-function setButtonsIdleState(): void {
-  processBtn.disabled = false;
-  benchmarkBtn.disabled = selectedFile === null;
-  saveBtn.disabled = true;
-}
-
-function hideBenchmarkPopup(): void {
-  benchmarkPopup.classList.add("hidden");
-}
-
-function showBenchmarkPopup(message: string): void {
-  benchmarkMeta.textContent = message;
-  benchmarkPopup.classList.remove("hidden");
 }
 
 type Size = {

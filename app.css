@@ -1,5 +1,5 @@
-@import "tailwindcss";
-
-@theme {
-  --color-foreground: oklch(0.8 0.02 250);
-}
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";

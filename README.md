@@ -54,6 +54,7 @@ Measured on 2026-10-11 on an Apple M4 Pro (Helium, WebGPU on Metal), streaming a
 ## Stack
 
 - TypeScript, Vite, [Bun](https://bun.sh/)
+- React, Tailwind CSS, [shadcn/ui](https://ui.shadcn.com/docs/installation/vite)
 - WebGPU, WGSL
 - WebCodecs
 - [Anime4K](https://github.com/bloc97/Anime4K)
