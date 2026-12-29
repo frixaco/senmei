@@ -1,113 +1,90 @@
-import { useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { VideoSize } from "../player";
+import { useSenmei } from "./lib/use-senmei";
 
 const player = import("../player");
 
+function ProgressBar() {
+  const [isHovering, setIsHovering] = useState(false);
+  const { progress, duration, preview, seek } = useSenmei();
+
+  return (
+    <progress
+      onPointerMove={(e: React.PointerEvent<HTMLProgressElement>) => {
+        if (isHovering) {
+          preview(e.currentTarget.value);
+        }
+      }}
+      onPointerUp={() => {
+        if (isHovering) {
+          seek();
+        }
+      }}
+      onPointerDown={() => {}}
+      onPointerCancel={() => {}}
+
+      onPointerEnter={() => setIsHovering(true)}
+      onPointerLeave={() => setIsHovering(false)}
+
+      value={progress}
+      max={duration}
+    />
+  );
+}
+
+function Player() {
+  const { isPlaying, play, pause, stop } = useSenmei();
+
+  return (
+    <div>
+      <button
+        onClick={async () => {
+          if (isPlaying) {
+            await play();
+          } else {
+            pause();
+          }
+        }}
+      >
+        Play/Pause
+      </button>
+      <button
+        onClick={() => {
+          stop();
+        }}
+      >
+        Stop
+      </button>
+
+      <ProgressBar />
+    </div>
+  );
+}
+
+const PLAYLIST = [
+  "https://rqbit.anitrack.frixaco.com/torrents/13/stream/0/[SubsPlease]%20Re%20Zero%20kara%20Hajimeru%20Isekai%20Seikatsu%20-%2085%20(1080p)%20[C0F3B0D6].mkv",
+  "https://rqbit.anitrack.frixaco.com/torrents/5/stream/0/[SubsPlease]%20Fate%20Strange%20Fake%20-%2008%20(1080p)%20[1E8A7377].mkv",
+];
+
 export function App() {
-  const url = useRef<HTMLInputElement>(null);
-  const originalVideo = useRef<HTMLCanvasElement>(null);
-  const canvas = useRef<HTMLCanvasElement>(null);
+  // TODO: init can mean 2 things: load gpu/shaders/etc. OR actual mkv
+  const { init } = useSenmei();
+
+  useEffect(() => {
+    (async () => {
+      await init();
+    })();
+  }, []);
+
+  const original = useRef<HTMLCanvasElement>(null);
+  const upscaled = useRef<HTMLCanvasElement>(null);
   const subtitles = useRef<HTMLCanvasElement>(null);
-  const [status, setStatus] = useState("Pick an image");
-  const [image, setImage] = useState<File | null>(null);
-  const [preview, setPreview] = useState<string>();
-  const [benchmark, setBenchmark] = useState(false);
-  const [video, setVideo] = useState<"idle" | "loading" | "playing">("idle");
-  const [size, setSize] = useState<VideoSize>();
 
-  async function start(source: string | File) {
-    if (source instanceof File) setStatus(`Loading: ${source.name}`);
-    if (video === "idle") setVideo("loading");
-    const { play } = await player;
-    await play(source, {
-      canvas: canvas.current!,
-      originalVideo: originalVideo.current!,
-      subtitles: subtitles.current!,
-      onPlaying() {
-        setVideo("playing");
-        setStatus("Playing");
-      },
-      onResize: setSize,
-    });
-    if (source instanceof File) setStatus(`Playing: ${source.name}`);
-  }
-
-  function selectImage(file: File | null) {
-    setImage(file);
-    setBenchmark(false);
-    if (!file) {
-      setPreview(undefined);
-      setStatus("Pick an image");
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result !== "string") return;
-      setPreview(reader.result);
-      setStatus(`Loaded: ${file.name}`);
-    };
-    reader.onerror = () => {
-      setPreview(undefined);
-      setStatus(`Failed: ${reader.error?.message ?? "unable to read file"}`);
-    };
-    reader.readAsDataURL(file);
-  }
+  // TODO: Benchmark button so users can see how good their machine is
 
   return (
     <main>
-      <section>
-        <button id="playMkv" onClick={() => start(url.current!.value)}>
-          Play
-        </button>
-        <input
-          ref={url}
-          type="url"
-          id="videoUrl"
-          defaultValue="https://rqbit.anitrack.frixaco.com/torrents/13/stream/0/[SubsPlease]%20Re%20Zero%20kara%20Hajimeru%20Isekai%20Seikatsu%20-%2085%20(1080p)%20[C0F3B0D6].mkv"
-        />
-        <input
-          type="file"
-          id="inputMkv"
-          accept=".mkv,video/x-matroska"
-          onChange={(event) => {
-            const file = event.currentTarget.files?.[0];
-            if (file) void start(file);
-          }}
-        />
-        <input
-          type="file"
-          id="inputImg"
-          accept="image/*"
-          onChange={(event) => selectImage(event.currentTarget.files?.[0] ?? null)}
-        />
-        <button id="processBtn">Process</button>
-        <button id="benchmarkBtn" disabled={!image} onClick={() => setBenchmark(true)}>
-          Benchmark
-        </button>
-        <button id="saveBtn" disabled>
-          Save output PNG
-        </button>
-        <pre id="status">{status}</pre>
-        {benchmark && image && (
-          <dialog open id="benchmarkPopup" className="z-1">
-            <pre id="benchmarkMeta">{`Benchmark\nFile: ${image.name}\nStatus: pipeline placeholder`}</pre>
-            <button id="benchmarkCloseBtn" onClick={() => setBenchmark(false)}>
-              Close
-            </button>
-          </dialog>
-        )}
-      </section>
-      <section>
-        <div>
-          <span id="originalLabel">
-            {size
-              ? `Original · ${size.original.width}×${size.original.height} · no Anime4K`
-              : "Original · no Anime4K"}
-          </span>{" "}
-          <span id="upscaledLabel">
-            {size ? `Anime4K · ${size.output.width}×${size.output.height}` : "Anime4K · 2×"}
-          </span>
-        </div>
+      <div>
         <Comparison>
           <canvas
             ref={subtitles}
@@ -119,18 +96,9 @@ export function App() {
             className="absolute inset-0 [clip-path:inset(0_calc(100%-var(--split))_0_0)]"
             aria-label="Original video view"
           >
-            <img
-              id="original"
-              src={preview}
-              hidden={!preview || video === "playing"}
-              className="h-full w-full object-contain"
-              alt="Original source preview"
-            />
             <canvas
-              ref={originalVideo}
-              id="originalVideo"
-              hidden={video !== "playing"}
-              className="h-full w-full object-contain"
+              ref={original}
+              className="h-full w-full object-contain bg-red-400"
               aria-label="Original video"
             />
           </div>
@@ -140,20 +108,15 @@ export function App() {
             aria-label="Upscaled video view"
           >
             <canvas
-              ref={canvas}
-              id="canvas"
-              hidden={video === "idle"}
-              className="h-full w-full object-contain"
+              ref={upscaled}
+              className="h-full w-full object-contain bg-blue-400"
               aria-label="Upscaled video"
             />
           </div>
         </Comparison>
-        <div>
-          <button id="pause">Pause</button>
-          <button id="stop">Stop</button>
-          <progress id="seekbar" value={0} />
-        </div>
-      </section>
+
+        <Player />
+      </div>
     </main>
   );
 }
