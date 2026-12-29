@@ -3,3 +3,151 @@
 @import "tailwindcss/utilities.css" layer(utilities);
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
+@import "@fontsource-variable/inter/standard.css";
+
+/* Senmei / Foundations */
+@theme {
+  --color-bg-a1: #222222;
+  --color-bg-a2: #1f1f1f;
+  --color-bg-a3: #1b1b1b;
+  --color-bg-a3-t: rgb(25 25 25 / 95%);
+  --color-bg-a4: #191919;
+  --color-bg-a5: #151515;
+  --color-bg-b1: #0e0e0e;
+  --color-bg-b1-t: rgb(14 14 14 / 95%);
+  --color-bg-b2: #090909;
+  --color-bg-b2-t: rgb(0 0 0 / 80%);
+  --color-accent: #d37918;
+  --color-accent-bright: #fc9729;
+  --color-accent-dim: #ab6314;
+  --color-accent-bg: #371f06;
+  --color-accent-bg-dark: #1a1611;
+  --color-accent-hover: #452708;
+  --color-ok: #95d318;
+  --color-danger: #ff3737;
+  --color-danger-bg: #3a1212;
+  --color-fg-1: #eaeaea;
+  --color-fg-2: #c6c6c6;
+  --color-fg-a1: #969696;
+  --color-fg-a2: #8f8f8f;
+  --color-fg-a3: #6b6b6b;
+  --color-fg-a4: #404040;
+  --color-fg-b1: #161616;
+  --color-divider: #373737;
+  --color-divider-dim: #222222;
+  --color-hover: rgb(255 255 255 / 6%);
+  --color-buffered: #1f1f1f;
+
+  --font-sans: "Inter Variable", sans-serif;
+  --text-sm: 0.75rem;
+  --text-md: 0.875rem;
+  --text-time: 0.9375rem;
+  --text-lg: 1rem;
+  --text-subtitle: 1.75rem;
+  --leading-ui: 1.21;
+  --tracking-icon: 0.02em;
+  --text-sm--line-height: var(--leading-ui);
+  --text-lg--line-height: var(--leading-ui);
+  --radius-xs: 0.125rem;
+  --radius-switch: 0.1875rem;
+  --radius-sm: 0.25rem;
+  --radius-md: 0.375rem;
+  --radius-lg: 0.625rem;
+  --radius-xl: 0.875rem;
+  --blur-panel: 1.5625rem;
+  --shadow-float: 0 8px 15px rgb(0 0 0 / 46%);
+  --shadow-select: 0 4px 14px rgb(0 0 0 / 50%);
+  --shadow-mini: 0 0 11.8px rgb(0 0 0 / 38%);
+  --shadow-popout: 0 12px 32px rgb(0 0 0 / 60%);
+  --drop-shadow-control: 0 0.3rem 0.3rem rgb(0 0 0 / 70%);
+  --text-shadow-subtitle: 0 0 3px #000, 0 0 2px #000, 0 2px 2px #000;
+  --background-image-volume:
+    linear-gradient(rgb(0 0 0 / 20%), rgb(0 0 0 / 20%)),
+    linear-gradient(
+      90deg,
+      var(--color-ok),
+      #b2a918 58%,
+      var(--color-accent) 79%,
+      var(--color-danger)
+    );
+
+  --spacing-control: 2rem;
+  --spacing-icon-button: 1.875rem;
+  --spacing-field: 2.3125rem;
+  --spacing-textarea: 12.125rem;
+  --spacing-value: 8.75rem;
+  --spacing-volume: 5.5rem;
+  --spacing-preview: 17rem;
+  --spacing-panel: 25rem;
+  --spacing-menu: 18.25rem;
+  --spacing-context-menu: 16.5625rem;
+  --spacing-dialog: 40rem;
+  --spacing-side: 23.5625rem;
+  --spacing-rail: 3.125rem;
+  --spacing-mini: 24.4375rem;
+  --spacing-popout: 30rem;
+
+  --animate-shimmer: shimmer 1.4s linear infinite;
+  --animate-indeterminate: indeterminate 1.2s ease-in-out infinite;
+  @keyframes shimmer {
+    to {
+      background-position: -200% 0;
+    }
+  }
+  @keyframes indeterminate {
+    from {
+      transform: translateX(-100%);
+    }
+    to {
+      transform: translateX(340%);
+    }
+  }
+}
+
+/* Keep the browser defaults outside the component library, including on the WIP player. */
+@layer base {
+  :where([data-slot], [data-slot] *) {
+    box-sizing: border-box;
+    border: 0 solid;
+    margin: 0;
+    padding: 0;
+  }
+
+  :where([data-slot], [data-slot] *)::before,
+  :where([data-slot], [data-slot] *)::after {
+    box-sizing: border-box;
+    border: 0 solid;
+  }
+
+  :where([data-slot]) {
+    color-scheme: dark;
+    font: var(--text-md) / var(--leading-ui) var(--font-sans);
+    color: inherit;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  :where([data-slot] [data-slot], [data-slot] button, [data-slot] input, [data-slot] textarea) {
+    font: inherit;
+    color: inherit;
+  }
+
+  :where(
+    button[data-slot],
+    [data-slot] button,
+    [data-slot][role="switch"],
+    [data-slot][role="radio"]
+  ) {
+    background: none;
+    color: inherit;
+    cursor: pointer;
+  }
+
+  :where([data-slot]:disabled, [data-slot] button:disabled, [data-slot][data-disabled]) {
+    cursor: default;
+  }
+
+  :where([data-slot]:focus-visible, [data-slot] button:focus-visible) {
+    outline: 2px solid var(--color-accent-dim);
+    outline-offset: 1px;
+  }
+}
