@@ -28,7 +28,7 @@ Build a browser-based anime player with real-time upscaling:
 - `src/main.tsx`, `src/App.tsx`: React entry and player controls
 - `player.ts`: playback, subtitles, and WebGPU rendering
 - `shaders/*.ts`: WGSL ports embedded as TypeScript string exports
-- `vite.config.ts`, `components.json`: Vite, React, Tailwind CSS, and shadcn/ui setup
+- `vite.config.ts`: Vite, React, and Tailwind CSS setup
 - `data/`: sample images for local testing
 - `Anime4K/`: upstream reference GLSL/docs for parity checks
 

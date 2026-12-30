@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import type { VideoSize } from "../player";
 import { useSenmei } from "./lib/use-senmei";
 
 const player = import("../player");
@@ -84,99 +83,19 @@ export function App() {
 
   return (
     <main>
-      <div>
-        <Comparison>
-          <canvas
-            ref={subtitles}
-            id="subtitleCanvas"
-            className="pointer-events-none absolute inset-0 z-1 h-full w-full"
-          />
-          <div
-            id="originalViewport"
-            className="absolute inset-0 [clip-path:inset(0_calc(100%-var(--split))_0_0)]"
-            aria-label="Original video view"
-          >
-            <canvas
-              ref={original}
-              className="h-full w-full object-contain bg-red-400"
-              aria-label="Original video"
-            />
+      <div className="p-8 flex flex-col">
+        <div>
+          <canvas ref={subtitles} id="subtitleCanvas" className="" />
+          <div id="originalViewport" className="" aria-label="Original video view">
+            <canvas ref={original} className="" aria-label="Original video" />
           </div>
-          <div
-            id="upscaledViewport"
-            className="absolute inset-0 [clip-path:inset(0_0_0_var(--split))]"
-            aria-label="Upscaled video view"
-          >
-            <canvas
-              ref={upscaled}
-              className="h-full w-full object-contain bg-blue-400"
-              aria-label="Upscaled video"
-            />
+          <div id="upscaledViewport" className="" aria-label="Upscaled video view">
+            <canvas ref={upscaled} className="" aria-label="Upscaled video" />
           </div>
-        </Comparison>
 
-        <Player />
+          <Player />
+        </div>
       </div>
     </main>
-  );
-}
-
-function Comparison({ children }: { children: React.ReactNode }) {
-  const [split, setSplit] = useState(50);
-  const comparison = useRef<HTMLDivElement>(null);
-
-  return (
-    <div
-      ref={comparison}
-      id="comparison"
-      className="relative aspect-video max-h-[70dvh] isolate"
-      style={{ "--split": `${split}%` } as CSSProperties}
-    >
-      {/* Clip full-size layers so moving the divider never resizes either frame. */}
-      {children}
-      <button
-        id="comparisonDivider"
-        className="absolute top-1/2 left-(--split) -translate-x-1/2 touch-none"
-        type="button"
-        role="slider"
-        aria-label="Original and upscaled split"
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={Math.round(split)}
-        aria-valuetext={`${Math.round(split)}% original, ${Math.round(100 - split)}% upscaled`}
-        aria-orientation="horizontal"
-        onPointerDown={(event) => {
-          if (event.button === 0) event.currentTarget.setPointerCapture(event.pointerId);
-        }}
-        onPointerMove={(event) => {
-          if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
-          const { left, width } = comparison.current!.getBoundingClientRect();
-          if (width > 0)
-            setSplit(Math.max(0, Math.min(100, ((event.clientX - left) / width) * 100)));
-        }}
-        onKeyDown={(event) => {
-          const step = event.shiftKey ? 10 : 1;
-          switch (event.key) {
-            case "ArrowLeft":
-              setSplit(Math.max(0, split - step));
-              break;
-            case "ArrowRight":
-              setSplit(Math.min(100, split + step));
-              break;
-            case "Home":
-              setSplit(0);
-              break;
-            case "End":
-              setSplit(100);
-              break;
-            default:
-              return;
-          }
-          event.preventDefault();
-        }}
-      >
-        ↔
-      </button>
-    </div>
   );
 }
